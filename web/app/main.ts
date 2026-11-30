@@ -3,32 +3,25 @@ import { DebugSkin } from '../gfx/debug-skin';
 import { GestureTracker } from '../input/gesture';
 import { isTap } from '../input/tap';
 import { PROTOCOL_VERSION, type Telemetry } from '../audio/protocol';
-import type { Controls } from '../gfx/skin';
+import { REST_CONTROLS, type Controls } from '../gfx/skin';
 
-const canvas = document.getElementById('c') as HTMLCanvasElement;
+const root = document.body;
 const startBtn = document.getElementById('start') as HTMLButtonElement;
 const msg = document.getElementById('msg') as HTMLDivElement;
 const tag = document.getElementById('tag') as HTMLDivElement;
-const ctx2d = canvas.getContext('2d')!;
 
 const params = new URLSearchParams(location.search);
 tag.textContent = `v=${params.get('v') ?? '?'}`;
 
 const skin = new DebugSkin();
+skin.mount(root);
 let telemetry: Telemetry | null = null;
-let controls: Controls = { x: 0, y: 0, z: 0, pinch: 0 };
+let controls: Controls = REST_CONTROLS;
 let host: AudioHost | null = null;
 
-function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(canvas.clientWidth * dpr);
-  canvas.height = Math.round(canvas.clientHeight * dpr);
-}
-window.addEventListener('resize', resize);
-resize();
-
 const tracker = new GestureTracker((g) => {
-  controls = g;
+  const down = activePointer !== null;
+  controls = { ...g, down, fp: down ? { x: g.x, y: 1 - g.y } : null, fp2: null };
   host?.send({ kind: 'gesture', ...g });
 });
 
@@ -38,18 +31,18 @@ let downAt = 0;
 let downX = 0;
 let downY = 0;
 
-canvas.addEventListener('pointerdown', (e) => {
-  if (activePointer !== null) return;
+root.addEventListener('pointerdown', (e) => {
+  if (activePointer !== null || e.target === startBtn) return;
   activePointer = e.pointerId;
   downAt = performance.now();
   downX = e.clientX;
   downY = e.clientY;
-  canvas.setPointerCapture(e.pointerId);
-  tracker.down(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight);
+  root.setPointerCapture(e.pointerId);
+  tracker.down(e.clientX, e.clientY, root.clientWidth, root.clientHeight);
 });
-canvas.addEventListener('pointermove', (e) => {
+root.addEventListener('pointermove', (e) => {
   if (e.pointerId !== activePointer) return;
-  tracker.move(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight);
+  tracker.move(e.clientX, e.clientY, root.clientWidth, root.clientHeight);
 });
 const release = (e: PointerEvent, cancelled: boolean): void => {
   if (e.pointerId !== activePointer) return;
@@ -59,13 +52,13 @@ const release = (e: PointerEvent, cancelled: boolean): void => {
     cancelled,
     heldS: (performance.now() - downAt) / 1000,
     movedPx: Math.hypot(e.clientX - downX, e.clientY - downY),
-    viewportPx: Math.max(canvas.clientWidth, canvas.clientHeight),
+    viewportPx: Math.max(root.clientWidth, root.clientHeight),
   });
   if (tap) host?.send({ kind: 'ptap' });
   tracker.up();
 };
-canvas.addEventListener('pointerup', (e) => release(e, false));
-canvas.addEventListener('pointercancel', (e) => release(e, true));
+root.addEventListener('pointerup', (e) => release(e, false));
+root.addEventListener('pointercancel', (e) => release(e, true));
 
 const idle: Telemetry = {
   version: PROTOCOL_VERSION, frame: 0, peakL: 0, peakR: 0, droppedSteps: 0, droppedCommands: 0, steps: [],
@@ -78,7 +71,7 @@ function loop(now: number): void {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   tracker.tick(); // grows z while a finger is held still
-  skin.frame(ctx2d, dt, telemetry ?? idle, controls);
+  skin.frame(dt, telemetry ?? idle, controls);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DebugSkin } from './debug-skin';
+import { REST_CONTROLS } from './skin';
 import { syntheticTelemetry } from './synthetic';
 
 function fakeCtx() {
@@ -22,7 +23,7 @@ describe('debug skin', () => {
     for (let f = 0; f < 600; f++) {
       const t = syntheticTelemetry(f);
       for (const s of t.steps) skin.note(s.index, s.velocity);
-      skin.frame(ctx, 1 / 60, t, { x: 0.5, y: 0.5, z: 0, pinch: 0 });
+      skin.draw(ctx, 1 / 60, t, REST_CONTROLS);
     }
     expect(calls.length).toBeGreaterThan(0);
     expect(calls).toContain('fillRect');
@@ -49,7 +50,7 @@ describe('debug skin', () => {
     const t = syntheticTelemetry(0);
     t.bpm = 96; t.root = 2; t.scale = 2;
     t.pattern = Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? 1 : 0));
-    new DebugSkin().frame(ctx, 1 / 60, t, { x: 0.5, y: 0.5, z: 0, pinch: 0 });
+    new DebugSkin().draw(ctx, 1 / 60, t, REST_CONTROLS);
     const line = texts.join(' ');
     expect(line).toContain('96');
     expect(line).toContain('D');

@@ -10,12 +10,52 @@ const PATTERN_H = 0.2; // fraction of canvas height for a full-level column
 /** Peaks as bars plus a flash per note. */
 export class DebugSkin implements Skin {
   private flash = 0;
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+
+  constructor(private readonly getCtx = (canvas: HTMLCanvasElement) => canvas.getContext('2d')) {}
+
+  mount(root: HTMLElement): void {
+    this.dispose();
+    const canvas = root.ownerDocument.createElement('canvas');
+    canvas.className = 'debug-skin';
+    canvas.style.display = 'block';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    this.ctx = this.getCtx(canvas);
+    this.canvas = canvas;
+    root.prepend(canvas);
+    window.addEventListener('resize', this.resize);
+    this.resize();
+  }
+
+  private readonly resize = (): void => {
+    if (this.canvas === null) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(this.canvas.clientWidth * dpr);
+    this.canvas.height = Math.round(this.canvas.clientHeight * dpr);
+  };
+
+  dispose(): void {
+    window.removeEventListener('resize', this.resize);
+    this.canvas?.remove();
+    this.canvas = null;
+    this.ctx = null;
+  }
 
   note(_index: number, velocity: number): void {
     this.flash = Math.max(this.flash, velocity);
   }
 
-  frame(ctx: CanvasRenderingContext2D, dt: number, t: Telemetry, c: Controls): void {
+  pTap(): void {
+    this.note(0, 1);
+  }
+
+  frame(dt: number, t: Telemetry, c: Controls): void {
+    if (this.ctx !== null) this.draw(this.ctx, dt, t, c);
+  }
+
+  draw(ctx: CanvasRenderingContext2D, dt: number, t: Telemetry, c: Controls): void {
     const w = ctx.canvas.width;
     const h = ctx.canvas.height;
     ctx.fillStyle = '#000';
