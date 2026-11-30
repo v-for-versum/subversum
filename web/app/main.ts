@@ -102,6 +102,15 @@ function send(command: Command): void {
   starter.host?.send(command);
 }
 
+/** World the engine runs right after AudioHost.create. */
+const ENGINE_START_WORLD = 0;
+
+/** SwitchWorld resets the engine to seed 0; restore the session seed so share links reproduce the sound. */
+function switchEngineWorld(id: number): void {
+  send({ kind: 'world', id });
+  send({ kind: 'seed', seed });
+}
+
 function setHold(enabled: boolean): void {
   router.state.hold = enabled;
   fan.setState({ hold: enabled, lock: router.state.locked });
@@ -140,7 +149,7 @@ const sink: PointerSink = {
       world = next;
       skin = world.skin();
       skin.mount(stage);
-      if (world.id !== oldId) send({ kind: 'world', id: world.id });
+      if (world.id !== oldId) switchEngineWorld(world.id);
       showOverlays();
     }
     setDrag(null, 1);
@@ -223,8 +232,8 @@ function loop(time: number): void {
     hint.hidden = true;
     reportError('');
     wake.want(true);
-    // a swipe or ?skin= before start must reach the engine (same world = no-op there)
-    send({ kind: 'world', id: world.id });
+    // a swipe or ?skin= before start must reach the engine, which starts on world 0
+    if (world.id !== ENGINE_START_WORLD) switchEngineWorld(world.id);
     if (router.state.hold) send({ kind: 'hold', on: true });
     if (router.state.locked) send({ kind: 'lock', on: true });
     if (!router.controls(vp).down) sink.gesture(tracker.gesture);

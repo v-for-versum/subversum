@@ -49,16 +49,13 @@ describe('Starter', () => {
   it('closes a failed context, reports the error, and retries with a fresh context', async () => {
     const { audio, ctx, host, makeContext, createHost, onError, starter } = setup();
     const next = context();
-    const closing = deferred<void>();
-    ctx.close.mockReturnValue(closing.promise);
+    // close() never settles, as with an iOS context stuck in 'interrupted': retry must not wait for it
+    ctx.close.mockReturnValue(new Promise<void>(() => {}));
     makeContext.mockReturnValueOnce(audio).mockReturnValueOnce(next.audio);
     createHost.mockRejectedValueOnce(new Error('wasm unavailable')).mockResolvedValue(host);
 
     starter.kick();
     await vi.waitFor(() => expect(ctx.close).toHaveBeenCalledTimes(1));
-    starter.kick();
-    expect(makeContext).toHaveBeenCalledTimes(1);
-    closing.resolve();
     await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('wasm unavailable')));
     expect(starter.host).toBeNull();
     starter.kick();

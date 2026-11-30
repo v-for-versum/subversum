@@ -60,7 +60,8 @@ export class Starter {
     } catch (error) {
       const failed = this.context;
       this.context = null;
-      try { await failed?.close(); } catch { /* Keep the original startup error. */ }
+      // Not awaited: an iOS context stuck in 'interrupted' may never settle close(), which would block retries.
+      void failed?.close().catch(() => { /* Keep the original startup error. */ });
       this.deps.onError(errorMessage(error));
     } finally {
       this.starting = false;
