@@ -6,6 +6,9 @@ export interface StartDeps {
   onError(msg: string): void;
 }
 
+/** First telemetry must arrive within this time, otherwise the start is retried on the next touch. */
+export const START_TIMEOUT_MS = 10_000;
+
 const errorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 export class Starter {
@@ -26,8 +29,10 @@ export class Starter {
       return;
     }
     // On iOS, click can supply activation while the pointerdown resume is still pending.
-    if (this.context?.state === 'suspended') {
-      void this.context.resume().catch((error: unknown) => {
+    // After a call or alarm, Safari leaves the context 'interrupted', not 'suspended'.
+    const ctx = this.context;
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') {
+      void ctx.resume().catch((error: unknown) => {
         if (this.currentHost) this.deps.onError(errorMessage(error));
       });
     }
@@ -37,8 +42,21 @@ export class Starter {
     try {
       const ctx = this.deps.makeContext();
       this.context = ctx;
-      await ctx.resume();
-      this.currentHost = await this.deps.createHost(ctx, this.seed);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('audio start timed out')), START_TIMEOUT_MS);
+      });
+      try {
+        await Promise.race([
+          (async () => {
+            await ctx.resume();
+            return this.deps.createHost(ctx, this.seed);
+          })().then((host) => { if (this.context === ctx) this.currentHost = host; }),
+          timeout,
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
     } catch (error) {
       const failed = this.context;
       this.context = null;

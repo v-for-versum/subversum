@@ -94,4 +94,30 @@ describe('Starter', () => {
     expect(makeContext).toHaveBeenCalledTimes(1);
     expect(createHost).toHaveBeenCalledTimes(1);
   });
+
+  it('resumes a context that iOS interrupted (call, alarm)', async () => {
+    const { ctx, host, starter } = setup();
+    starter.kick();
+    await vi.waitFor(() => expect(starter.host).toBe(host));
+    ctx.state = 'interrupted' as AudioContextState;
+    starter.kick();
+    expect(ctx.resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up on a host that never reports telemetry, then allows a retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const { ctx, host, createHost, onError, starter } = setup();
+      createHost.mockReturnValueOnce(new Promise<AudioHost>(() => {})).mockResolvedValue(host);
+      starter.kick();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(onError).toHaveBeenCalledWith(expect.stringContaining('timed out'));
+      expect(ctx.close).toHaveBeenCalledTimes(1);
+      starter.kick();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(starter.host).toBe(host);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
