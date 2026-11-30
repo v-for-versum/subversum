@@ -10,7 +10,7 @@ describe('readParams', () => {
     expect(readParams(`?seed=${seed}&v=2`, null).seed).toBe(parseInt('abc', 36));
   });
 
-  it.each(['?seed=ABC', '?seed=abc&v=1', '?seed=zzzzzzzz&v=2', '?seed=-1&v=2'])(
+  it.each(['?seed=ABC', '?seed=abc', '?seed=abc&v=1', '?seed=zzzzzzzz&v=2', '?seed=-1&v=2'])(
     'ignores unversioned or malformed seed in %s',
     (search) => {
       expect(readParams(search, null).seed).toBeNull();
