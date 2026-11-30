@@ -90,11 +90,12 @@ it('locks the document, flashes the frame and restarts the shake timer', () => {
   expect(html.classList.contains('locked')).toBe(false);
 });
 
-it('applies hue, brightness and both LFOs to the glow', () => {
+it('applies hue, mood (activity, brightness) and both LFOs to the glow', () => {
   const root = document.body;
-  applyGlow(root, { ...syntheticTelemetry(0), hue: 38.5, brightness: 0.5, lfo: [1, -1] });
+  applyGlow(root, { ...syntheticTelemetry(0), hue: 38.5, brightness: 0.5, activity: 0.2, lfo: [1, -1] });
   expect(root.style.getPropertyValue('--hue')).toBe('38.5');
-  expect(root.style.filter).toBe('saturate(0.93) brightness(0.99)');
+  expect(root.style.filter).toBe('saturate(0.73) brightness(0.99)'); // saturation from activity, as legacy applyMood
+  expect(root.style.getPropertyValue('--act')).toBe('0.80');
   expect(root.style.getPropertyValue('--bx1')).toBe('52.0%');
   expect(root.style.getPropertyValue('--by1')).toBe('13.0%');
   expect(root.style.getPropertyValue('--bx2')).toBe('94.0%');
