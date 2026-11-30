@@ -39,3 +39,54 @@
 #hud .hd-pop { position: absolute; left: calc(100% + 8px); top: 2px; white-space: nowrap; color: hsl(var(--hue, 28) 100% 64%); animation: hdpop .95s steps(10) forwards; }
 #hud .hd-pop.ev { color: #fff; top: -9px; }
 @keyframes hdpop { 0% { opacity: 0; transform: translateY(6px); } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px); } }
+
+/* World swipe indicator. */
+.skindots { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); transform: translateX(-50%);
+  display: flex; gap: 8px; z-index: 6; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.skindots.show { opacity: 1; }
+.skindots i { display: block; width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.3); transition: width .25s, background .25s; }
+.skindots i.on { width: 22px; background: rgba(255,255,255,.95); }
+
+/* Lock feedback moves the stage as a unit. */
+#lockframe { position: fixed; inset: 0; z-index: 7; pointer-events: none; opacity: 0; transition: opacity .25s;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,.4) 100%);
+  box-shadow: inset 0 0 0 1.5px hsl(var(--hue, 38) 85% 62% / .5), inset 0 0 64px 4px hsl(var(--hue, 38) 85% 55% / .26); }
+html.locked #lockframe { opacity: 1; }
+#lockframe.hot { opacity: 1; transition: opacity .1s;
+  box-shadow: inset 0 0 0 2.5px hsl(var(--hue, 38) 90% 68% / .95), inset 0 0 90px 12px hsl(var(--hue, 38) 90% 60% / .5); }
+html.lock-shake #stage { animation: lockshake .38s cubic-bezier(.3, .6, .4, 1); }
+@keyframes lockshake { 0%, 100% { transform: translateX(0); } 18% { transform: translateX(calc(var(--shk, 1) * 14px)); } 42% { transform: translateX(calc(var(--shk, 1) * -10px)); } 66% { transform: translateX(calc(var(--shk, 1) * 6px)); } 84% { transform: translateX(calc(var(--shk, 1) * -3px)); } }
+
+/* Quick actions. */
+#fan { position: fixed; inset: 0; z-index: 9; display: none; pointer-events: none; color: #f1ece4; background: rgba(0,0,0,.5);
+  font: 500 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none; }
+#fan.open { display: block; animation: fanin .09s ease-out; }
+@keyframes fanin { from { opacity: 0; } to { opacity: 1; } }
+.fan-top { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 44px); text-align: center; text-shadow: 0 1px 16px rgba(0,0,0,.65); }
+.fan-top b { font: 600 76px/1 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.fan-top i { font-style: normal; font-size: 18px; letter-spacing: .12em; opacity: .65; margin-left: 8px; }
+.fan-tip { position: absolute; left: 0; right: 0; bottom: calc(100% / 6 + 18px); text-align: center; font-size: 20px; font-weight: 600; letter-spacing: .03em; color: hsl(var(--hue, 38) 90% 82%); text-shadow: 0 1px 14px rgba(0,0,0,.8); min-height: 24px; }
+.fan-top span { display: block; margin-top: 10px; font-size: 30px; font-weight: 500; opacity: .92; }
+/* the fan: an opaque half disc on the bottom edge, as tall as the bottom sixth of the screen, cut into sectors; a whole sector is the touch target */
+.fan-arc { position: absolute; left: 50%; bottom: 0; height: calc(100% / 6); aspect-ratio: 2 / 1; transform: translateX(-50%); }
+.fan-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fan-sec { color: #f1ece4; }
+.fan-sec .sec { fill: #17171d; stroke: rgba(255,255,255,.22); stroke-width: .7; transition: fill .08s; }
+.fan-sec .ico * { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fan-sec.hot .sec { fill: hsl(var(--hue, 38) 55% 30%); }
+.fan-sec.on { color: hsl(var(--hue, 38) 90% 78%); }
+.fan-sec.on .sec { fill: hsl(var(--hue, 38) 40% 18%); }
+.fan-sec.hot.on .sec { fill: hsl(var(--hue, 38) 55% 30%); }
+#fanLock .shut, #fanLock.on .open { display: none; }
+#fanLock.on .shut { display: inline; }
+#fanHold.on .ico .dot { fill: currentColor; }
+@media (prefers-reduced-motion: reduce) { html.lock-shake #stage, #fan.open { animation: none; } }
+
+/* Two LFO-driven blobs above the opaque scene and below the shell controls. */
+.bg {
+  position: fixed; inset: -10%; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(circle at var(--bx1, 30%) var(--by1, 35%), color-mix(in srgb, var(--accent, #ffab40) 34%, transparent), transparent 46%),
+    radial-gradient(circle at var(--bx2, 72%) var(--by2, 68%), color-mix(in srgb, var(--accent, #ffab40) 22%, transparent), transparent 52%);
+  opacity: var(--bg-b, 0); transition: opacity .8s;
+}
