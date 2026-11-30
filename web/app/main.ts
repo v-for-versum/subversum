@@ -240,3 +240,10 @@ function loop(time: number): void {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const scope = import.meta.env.BASE_URL;
+  navigator.serviceWorker.register(`${scope}sw.js`, { scope }).catch((error: unknown) => {
+    console.warn('Failed to register the service worker', error);
+  });
+}
