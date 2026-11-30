@@ -1,0 +1,41 @@
+/* modulation HUD: a centred stack of messages at the top. A line appears when its axis changes, the newest is bright, older ones slide down and fade slowly; a static screen shows nothing.
+   The look follows the world through the --k-* tokens; the text says what the axis changes and which way */
+#mod { position: fixed; z-index: 8; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 16px); height: 124px; pointer-events: none; -webkit-user-select: none; user-select: none;
+  font: var(--k-fst, normal) var(--k-fw, 600) var(--k-fs, 11px)/1 var(--k-font, ui-sans-serif, system-ui, sans-serif); letter-spacing: var(--k-ls, .12em); text-transform: var(--k-case, uppercase);
+  color: var(--k-ink, #f1ece4); text-shadow: var(--k-tx, 0 0 3px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,0,.8)); }
+#mod .md { position: absolute; left: 50%; top: 0; width: 280px; height: 28px; margin-left: -140px; opacity: 0; transform: translateY(0); isolation: isolate;
+  transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .16s linear; will-change: transform, opacity; }
+#mod .md::before { content: ""; position: absolute; inset: -10px -22px -8px; z-index: -1; background: radial-gradient(ellipse at center, rgba(0,0,0,.7), rgba(0,0,0,.4) 55%, transparent 78%); }
+#mod .mh { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin-bottom: 7px; white-space: nowrap; }
+#mod .mh i { font-style: normal; opacity: .5; }
+#mod .mh i:empty { display: none; }
+#mod .mh b { font-weight: inherit; }
+#mod .mh em { font-style: normal; color: var(--k-hi, #ffd28a); font-variant-numeric: tabular-nums; }
+#mod .mb { position: relative; display: block; width: 156px; height: var(--k-th, 3px); margin: 0 auto; background: var(--k-track, rgba(255,255,255,.18)); border-radius: var(--k-r, 2px); }
+#mod .ev .mb { display: none; }
+#mod .bi .mb::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; margin-left: -.5px; background: currentColor; opacity: .38; }
+#mod .mb s { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: inherit; background: var(--k-fill, var(--k-hi, #ffd28a)); box-shadow: var(--k-glow, none); -webkit-mask: var(--k-mask, none); mask: var(--k-mask, none); }
+#mod .mb s.cd { background: repeating-linear-gradient(90deg, var(--k-ink, #fff) 0 3px, transparent 3px 7px); box-shadow: none; -webkit-mask: none; mask: none; opacity: .85; }
+#mod .mb u { position: absolute; top: 50%; left: 0; width: var(--k-hd, 7px); height: var(--k-hdh, var(--k-hd, 7px)); margin: calc(var(--k-hdh, var(--k-hd, 7px)) / -2) 0 0 calc(var(--k-hd, 7px) / -2);
+  background: var(--k-head, var(--k-hi, #ffd28a)); border: var(--k-hb, 0); box-sizing: border-box; border-radius: var(--k-hr, 50%); transform: rotate(var(--k-hrot, 0deg)); box-shadow: var(--k-glow, none); }
+#mod[data-world="amber"] { --k-ink: #ffe9fc; --k-hi: hsl(var(--hue, 28) 100% 74%); --k-fill: linear-gradient(90deg, hsl(var(--hue, 28) 100% 66%), hsl(calc(var(--hue, 28) + 70) 100% 72%)); --k-fw: 700; --k-ls: .22em; --k-th: 2px; --k-track: hsl(var(--hue, 28) 60% 80% / .22);
+  --k-glow: 0 0 8px hsl(var(--hue, 28) 100% 62% / .85); --k-tx: 0 0 8px hsl(var(--hue, 28) 100% 60% / .65), 0 1px 2px rgba(0,0,0,.7); --k-hr: 1px; --k-hrot: 45deg; --k-hd: 7px; }
+@media (prefers-reduced-motion: reduce) { #mod .md { transition: opacity .16s linear; } }
+/* debug HUD (?hud=1): the axes and their values as a game readout; never on by default */
+#hud { position: fixed; z-index: 8; left: max(8px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 150px); width: 168px; pointer-events: none; font: 700 10px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: #f1ece4; text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000; -webkit-user-select: none; user-select: none; }
+#hud .hd-top { display: flex; justify-content: space-between; align-items: center; height: 16px; padding: 0 5px; margin-bottom: 3px; background: rgba(0,0,0,.62); border: 2px solid hsl(var(--hue, 28) 100% 64%); box-shadow: 3px 3px 0 rgba(0,0,0,.6); color: hsl(var(--hue, 28) 100% 64%); }
+#hud .hd-top span { display: flex; gap: 4px; }
+#hud .hd-top span b { padding: 1px 3px; background: hsl(var(--hue, 28) 100% 64%); color: #000; text-shadow: none; }
+#hud .hd-row { position: relative; display: grid; grid-template-columns: 10px 1fr 34px; grid-template-rows: 10px 8px; column-gap: 4px; padding: 3px 5px 4px; margin-bottom: 3px; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.28); box-shadow: 3px 3px 0 rgba(0,0,0,.5); }
+#hud .hd-row.off { opacity: .45; }
+#hud .hd-row i { font-style: normal; color: hsl(var(--hue, 28) 100% 64%); grid-row: 1; }
+#hud .hd-row u { text-decoration: none; grid-row: 1; white-space: nowrap; overflow: hidden; }
+#hud .hd-row em { font-style: normal; grid-row: 1; grid-column: 3; text-align: right; font-variant-numeric: tabular-nums; }
+#hud .hd-bar { grid-row: 2; grid-column: 1 / 4; position: relative; border: 2px solid rgba(255,255,255,.5); background: rgba(255,255,255,.08); }
+#hud .hd-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: rgba(255,255,255,.7); }
+#hud .hd-bar s { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: hsl(var(--hue, 28) 100% 64%); -webkit-mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px); mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px); }
+#hud .hd-raw { padding: 3px 5px; background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.18); font-size: 9px; line-height: 12px; color: rgba(241,236,228,.82); white-space: pre; }
+#hud .hd-proto { text-transform: none; }
+#hud .hd-pop { position: absolute; left: calc(100% + 8px); top: 2px; white-space: nowrap; color: hsl(var(--hue, 28) 100% 64%); animation: hdpop .95s steps(10) forwards; }
+#hud .hd-pop.ev { color: #fff; top: -9px; }
+@keyframes hdpop { 0% { opacity: 0; transform: translateY(6px); } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px); } }
