@@ -295,6 +295,7 @@ pub struct AmberWorld {
     character: Character,
     chans: [Chan; 2],
     lfos: [Option<LfoSlot>; 2],
+    lfo_last: [f32; 2],
     gesture: Gesture,
     zhold: ZHold,
     hold_mode: bool,
@@ -336,6 +337,7 @@ impl AmberWorld {
             character,
             chans: [Chan::new(sr, &table), Chan::new(sr, &table)],
             lfos: [None, None],
+            lfo_last: [0.0; 2],
             gesture: Gesture {
                 x: 0.5,
                 y: 0.5,
@@ -478,8 +480,11 @@ impl AmberWorld {
             ..Mods::default()
         };
         let mut cut_c = 0.0;
-        for slot in self.lfos.iter_mut().flatten() {
-            let v = slot.lfo.tick() * slot.amount;
+        for (i, slot) in self.lfos.iter_mut().enumerate() {
+            let Some(slot) = slot else { continue };
+            let raw = slot.lfo.tick();
+            self.lfo_last[i] = raw;
+            let v = raw * slot.amount;
             match slot.target {
                 LfoTarget::Pitch => m.pitch_c += v,
                 LfoTarget::Ratio => m.ratio_c += v,
@@ -568,6 +573,7 @@ impl World for AmberWorld {
             c.silence();
         }
         self.build_lfos();
+        self.lfo_last = [0.0; 2];
         self.zhold.reset();
         self.zh = 0.0;
         self.last_midi = None;
@@ -586,5 +592,12 @@ impl World for AmberWorld {
         for (p, s) in t.pattern.iter_mut().zip(self.melody.steps.iter()) {
             *p = s.velocity;
         }
+        let x = xm(&self.gesture, self.zh);
+        t.dec = x.dec;
+        t.cut = x.cut;
+        t.fm = x.fm;
+        t.fold = x.fold;
+        t.zh = self.zh;
+        t.lfo = self.lfo_last;
     }
 }

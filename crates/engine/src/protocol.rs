@@ -5,7 +5,7 @@ pub const MAX_BLOCK: usize = 128;
 pub const CMD_QUEUE: usize = 64;
 pub const STEP_QUEUE: usize = 16;
 pub const PATTERN_LEN: usize = 16;
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -57,6 +57,12 @@ pub struct Telemetry {
     pub activity: f32,
     pub gate_env: f32,
     pub pattern: [f32; PATTERN_LEN],
+    pub dec: f32,
+    pub cut: f32,
+    pub fm: f32,
+    pub fold: f32,
+    pub zh: f32,
+    pub lfo: [f32; 2],
 }
 
 impl Default for Telemetry {
@@ -78,6 +84,12 @@ impl Default for Telemetry {
             activity: 0.0,
             gate_env: 0.0,
             pattern: [0.0; PATTERN_LEN],
+            dec: 0.0,
+            cut: 0.0,
+            fm: 0.0,
+            fold: 0.0,
+            zh: 0.0,
+            lfo: [0.0; 2],
         }
     }
 }
@@ -106,14 +118,14 @@ pub trait World {
     fn on_hold(&mut self, _held: bool) {}
     /// Pattern-tap from the host; worlds that have no use for it ignore it.
     fn on_ptap(&mut self) {}
-    /// Fills the world-owned telemetry fields (bpm..pattern); called once per `process`.
+    /// Fills the world-owned telemetry fields (bpm..lfo); called once per `process`.
     fn fill_telemetry(&self, _t: &mut Telemetry) {}
 }
 
 // Layout guard: web/audio/protocol.ts mirrors these sizes and offsets. Change both together.
 const _: () = {
     use core::mem::{align_of, offset_of, size_of};
-    assert!(size_of::<Telemetry>() == 312);
+    assert!(size_of::<Telemetry>() == 340);
     assert!(size_of::<StepEvent>() == 12);
     assert!(align_of::<Telemetry>() == 4);
     assert!(offset_of!(Telemetry, version) == 0);
@@ -132,4 +144,10 @@ const _: () = {
     assert!(offset_of!(Telemetry, activity) == 240);
     assert!(offset_of!(Telemetry, gate_env) == 244);
     assert!(offset_of!(Telemetry, pattern) == 248);
+    assert!(offset_of!(Telemetry, dec) == 312);
+    assert!(offset_of!(Telemetry, cut) == 316);
+    assert!(offset_of!(Telemetry, fm) == 320);
+    assert!(offset_of!(Telemetry, fold) == 324);
+    assert!(offset_of!(Telemetry, zh) == 328);
+    assert!(offset_of!(Telemetry, lfo) == 332);
 };

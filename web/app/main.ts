@@ -2,7 +2,7 @@ import { AudioHost } from '../audio/host';
 import { DebugSkin } from '../gfx/debug-skin';
 import { GestureTracker } from '../input/gesture';
 import { isTap } from '../input/tap';
-import type { Telemetry } from '../audio/protocol';
+import { PROTOCOL_VERSION, type Telemetry } from '../audio/protocol';
 import type { Controls } from '../gfx/skin';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -68,8 +68,9 @@ canvas.addEventListener('pointerup', (e) => release(e, false));
 canvas.addEventListener('pointercancel', (e) => release(e, true));
 
 const idle: Telemetry = {
-  version: 2, frame: 0, peakL: 0, peakR: 0, droppedSteps: 0, droppedCommands: 0, steps: [],
+  version: PROTOCOL_VERSION, frame: 0, peakL: 0, peakR: 0, droppedSteps: 0, droppedCommands: 0, steps: [],
   bpm: 0, root: 0, scale: 0, hue: 0, brightness: 0, activity: 0, gateEnv: 0, pattern: new Array(16).fill(0),
+  dec: 1, cut: 1, fm: 1, fold: 1, zh: 0, lfo: [0, 0],
 };
 
 let last = performance.now();
