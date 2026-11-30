@@ -1,5 +1,5 @@
 use engine::amber::AmberWorld;
-use engine::patch::roll;
+use engine::patch::{roll, LfoTarget};
 use engine::{Gesture, StepEvent, Telemetry, World, MAX_BLOCK};
 use versum_dsp::testkit::{count_allocs, CountingAlloc};
 use versum_dsp::Rng;
@@ -388,13 +388,40 @@ fn telemetry_v3_held_finger_raises_zh_and_lfo_in_range() {
 fn telemetry_v3_reset_zeroes_lfo() {
     let seed = seed_with_lfo();
     let mut w = AmberWorld::new(SR, seed);
-    render(&mut w, SR as usize, MAX_BLOCK);
+    // a held finger past the 1 s Z delay, so zh is non-zero before the reset
+    w.on_gesture(&Gesture { x: 0.5, y: 0.5, z: 0.1, pinch: 0.0 });
+    render(&mut w, (SR * 3.0) as usize, MAX_BLOCK);
     let mut t = Telemetry::default();
     w.fill_telemetry(&mut t);
     assert_ne!(t.lfo[0], 0.0);
+    assert!(t.zh > 0.0);
 
     w.reset(seed);
     w.fill_telemetry(&mut t);
     assert_eq!(t.lfo, [0.0; 2]);
     assert_eq!(t.zh, 0.0);
+}
+
+/// Telemetry carries the raw LFO value (-1..1), not the value scaled by its target unit
+/// (pitch and cutoff are in cents, so a scaled value would leave the range at once).
+#[test]
+fn telemetry_v3_lfo_is_raw_not_scaled() {
+    let seed = (0..512)
+        .find(|&seed| {
+            matches!(
+                roll(&mut Rng::new(seed)).lfos[0].map(|l| l.target),
+                Some(LfoTarget::Pitch) | Some(LfoTarget::Cut)
+            )
+        })
+        .expect("a seed whose first LFO targets pitch or cutoff");
+    let mut w = AmberWorld::new(SR, seed);
+    let mut t = Telemetry::default();
+    let mut peak = 0.0f32;
+    for _ in 0..200 {
+        render(&mut w, 2400, MAX_BLOCK);
+        w.fill_telemetry(&mut t);
+        assert!(t.lfo[0].abs() <= 1.0, "lfo[0] = {}", t.lfo[0]);
+        peak = peak.max(t.lfo[0].abs());
+    }
+    assert!(peak > 0.1, "LFO never moved: peak {peak}");
 }
