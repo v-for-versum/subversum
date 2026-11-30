@@ -1,13 +1,13 @@
 // Wire layout shared with crates/wasm (repr(C) Telemetry, little-endian).
-export const PROTOCOL_VERSION = 2;
-export const TELEMETRY_SIZE = 312;
+export const PROTOCOL_VERSION = 3;
+export const TELEMETRY_SIZE = 340;
 export const MAX_STEPS = 16;
 
 const OFF = {
   version: 0, frame: 4, peakL: 8, peakR: 12, stepCount: 16,
   droppedSteps: 20, droppedCommands: 24, steps: 28,
   bpm: 220, root: 224, scale: 228, hue: 232, brightness: 236, activity: 240, gateEnv: 244,
-  pattern: 248,
+  pattern: 248, dec: 312, cut: 316, fm: 320, fold: 324, zh: 328, lfo: 332,
 } as const;
 const STEP_SIZE = 12;
 export const PATTERN_LEN = 16;
@@ -59,6 +59,12 @@ export type Telemetry = {
   gateEnv: number;
   /** PATTERN_LEN step levels */
   pattern: number[];
+  dec: number;
+  cut: number;
+  fm: number;
+  fold: number;
+  zh: number;
+  lfo: [number, number];
 };
 
 export function decodeTelemetry(buf: ArrayBuffer): Telemetry {
@@ -94,6 +100,12 @@ export function decodeTelemetry(buf: ArrayBuffer): Telemetry {
     activity: v.getFloat32(OFF.activity, true),
     gateEnv: v.getFloat32(OFF.gateEnv, true),
     pattern,
+    dec: v.getFloat32(OFF.dec, true),
+    cut: v.getFloat32(OFF.cut, true),
+    fm: v.getFloat32(OFF.fm, true),
+    fold: v.getFloat32(OFF.fold, true),
+    zh: v.getFloat32(OFF.zh, true),
+    lfo: [v.getFloat32(OFF.lfo, true), v.getFloat32(OFF.lfo + 4, true)],
   };
 }
 

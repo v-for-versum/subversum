@@ -1,111 +1,261 @@
 import { AudioHost } from '../audio/host';
-import { DebugSkin } from '../gfx/debug-skin';
+import type { Command, Telemetry } from '../audio/protocol';
+import { syntheticTelemetry } from '../gfx/synthetic';
 import { GestureTracker } from '../input/gesture';
-import { isTap } from '../input/tap';
-import type { Telemetry } from '../audio/protocol';
-import type { Controls } from '../gfx/skin';
+import { LockGate } from '../input/lock';
+import { PointerRouter, type PEvent, type PointerSink, type Viewport } from '../input/pointers';
+import { Dots } from '../shell/dots';
+import { FanView, type FanAction } from '../shell/fan';
+import { LockFrame } from '../shell/frame';
+import { applyGlow } from '../shell/glow';
+import { Hud } from '../shell/hud';
+import { ModOverlay } from '../shell/mod';
+import { resolveWorld, swipeNeighbor, swipeWorlds } from '../worlds/registry';
+import { readParams } from './params';
+import { shareLink, shareUrl } from './share';
+import { Starter } from './start';
+import { WakeLock } from './wake';
 
-const canvas = document.getElementById('c') as HTMLCanvasElement;
-const startBtn = document.getElementById('start') as HTMLButtonElement;
-const msg = document.getElementById('msg') as HTMLDivElement;
-const tag = document.getElementById('tag') as HTMLDivElement;
-const ctx2d = canvas.getContext('2d')!;
-
-const params = new URLSearchParams(location.search);
-tag.textContent = `v=${params.get('v') ?? '?'}`;
-
-const skin = new DebugSkin();
-let telemetry: Telemetry | null = null;
-let controls: Controls = { x: 0, y: 0, z: 0, pinch: 0 };
-let host: AudioHost | null = null;
-
-function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(canvas.clientWidth * dpr);
-  canvas.height = Math.round(canvas.clientHeight * dpr);
+declare global {
+  interface Window {
+    subversum: { mod(v: boolean): void; hud(v: boolean): void };
+  }
 }
-window.addEventListener('resize', resize);
-resize();
 
-const tracker = new GestureTracker((g) => {
-  controls = g;
-  host?.send({ kind: 'gesture', ...g });
-});
+const root = document.body;
+const stage = document.querySelector<HTMLElement>('#stage')!;
+const hint = document.querySelector<HTMLElement>('#hint')!;
+const msg = document.querySelector<HTMLElement>('#msg')!;
+const params = readParams(location.search, { getItem: (key) => localStorage.getItem(key) });
+const seed = params.seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
+let world = resolveWorld(params.skin);
+let skin = world.skin();
+skin.mount(stage);
 
-// Only the first finger drives the gesture; other pointers are ignored until it lifts.
-let activePointer: number | null = null;
-let downAt = 0;
-let downX = 0;
-let downY = 0;
+const fan = new FanView(root);
+const frame = new LockFrame(root);
+const dots = new Dots(root);
+const mod = new ModOverlay(root);
+const hud = new Hud(root);
+const wake = new WakeLock(navigator, document);
+const lock = new LockGate();
 
-canvas.addEventListener('pointerdown', (e) => {
-  if (activePointer !== null) return;
-  activePointer = e.pointerId;
-  downAt = performance.now();
-  downX = e.clientX;
-  downY = e.clientY;
-  canvas.setPointerCapture(e.pointerId);
-  tracker.down(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight);
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerId !== activePointer) return;
-  tracker.move(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight);
-});
-const release = (e: PointerEvent, cancelled: boolean): void => {
-  if (e.pointerId !== activePointer) return;
-  activePointer = null;
-  // Short, nearly still press = P-tap; a longer press already acted as Z (hold) via the gesture stream.
-  const tap = isTap({
-    cancelled,
-    heldS: (performance.now() - downAt) / 1000,
-    movedPx: Math.hypot(e.clientX - downX, e.clientY - downY),
-    viewportPx: Math.max(canvas.clientWidth, canvas.clientHeight),
-  });
-  if (tap) host?.send({ kind: 'ptap' });
-  tracker.up();
-};
-canvas.addEventListener('pointerup', (e) => release(e, false));
-canvas.addEventListener('pointercancel', (e) => release(e, true));
+const overlays = { mod, hud };
+function showOverlays(): void {
+  if (params.mod) mod.show(world);
+  if (params.hud) hud.show(world);
+}
 
-const idle: Telemetry = {
-  version: 2, frame: 0, peakL: 0, peakR: 0, droppedSteps: 0, droppedCommands: 0, steps: [],
-  bpm: 0, root: 0, scale: 0, hue: 0, brightness: 0, activity: 0, gateEnv: 0, pattern: new Array(16).fill(0),
+function setOverlay(name: keyof typeof overlays, enabled: boolean): void {
+  params[name] = enabled;
+  if (enabled) overlays[name].show(world);
+  else overlays[name].hide();
+  try { localStorage.setItem('subversum.' + name, enabled ? '1' : '0'); } catch {
+    // The setting still applies to this page when storage is blocked.
+  }
+}
+
+showOverlays();
+window.subversum = {
+  mod: (v) => setOverlay('mod', v),
+  hud: (v) => setOverlay('hud', v),
 };
 
-let last = performance.now();
-function loop(now: number): void {
-  const dt = Math.min((now - last) / 1000, 0.1);
-  last = now;
-  tracker.tick(); // grows z while a finger is held still
-  skin.frame(ctx2d, dt, telemetry ?? idle, controls);
+let telemetry: Telemetry | null = null;
+let idleFrame = 0;
+let idle = syntheticTelemetry(idleFrame);
+const reportError = (error: string) => { msg.textContent = error; };
+
+function noteSteps(t: Telemetry): void {
+  for (const step of t.steps) skin.note(step.index, step.velocity);
+}
+
+function onTelemetry(t: Telemetry): void {
+  telemetry = t;
+  noteSteps(t);
+  fan.fill(t);
+}
+
+const starter = new Starter({
+  makeContext: () => new AudioContext(),
+  async createHost(ctx, startSeed) {
+    const host = await AudioHost.create(ctx, `${import.meta.env.BASE_URL}engine.wasm`, startSeed);
+    return new Promise<AudioHost>((resolve, reject) => {
+      host.onError = () => reject(new Error('audio processor failed'));
+      // First telemetry confirms that the connected worklet can render.
+      host.onTelemetry = (t) => {
+        host.onError = () => {
+          wake.want(false);
+          reportError('audio processor failed');
+        };
+        host.onTelemetry = onTelemetry;
+        resolve(host);
+        onTelemetry(t);
+      };
+      host.connect(ctx.destination);
+    });
+  },
+  onError: (error) => reportError('audio: ' + error),
+}, seed);
+
+function send(command: Command): void {
+  starter.host?.send(command);
+}
+
+/** World the engine runs right after AudioHost.create. */
+const ENGINE_START_WORLD = 0;
+
+/** SwitchWorld resets the engine to seed 0; restore the session seed so share links reproduce the sound. */
+function switchEngineWorld(id: number): void {
+  send({ kind: 'world', id });
+  send({ kind: 'seed', seed });
+}
+
+function setHold(enabled: boolean): void {
+  router.state.hold = enabled;
+  fan.setState({ hold: enabled, lock: router.state.locked });
+  send({ kind: 'hold', on: enabled });
+}
+
+function setLocked(enabled: boolean): void {
+  lock.set(enabled);
+  router.state.locked = enabled;
+  fan.setState({ hold: router.state.hold, lock: enabled });
+  frame.setLocked(enabled);
+  send({ kind: 'lock', on: enabled });
+}
+
+function setDrag(px: number | null, dim: number): void {
+  stage.classList.toggle('spring', px === null);
+  stage.style.setProperty('--sw', (px ?? 0) + 'px');
+  stage.style.setProperty('--swo', String(dim));
+  if (px !== null) dots.show(swipeWorlds(), world.name);
+}
+
+let hovered: FanAction | null = null;
+const sink: PointerSink = {
+  gesture: (g) => send({ kind: 'gesture', ...g }),
+  ptap() {
+    send({ kind: 'ptap' });
+    skin.pTap();
+    mod.pTap();
+  },
+  swipeDrag: setDrag,
+  swipeCommit(dir) {
+    const next = swipeNeighbor(world.name, dir);
+    if (next) {
+      const oldId = world.id;
+      skin.dispose();
+      world = next;
+      skin = world.skin();
+      skin.mount(stage);
+      if (world.id !== oldId) switchEngineWorld(world.id);
+      showOverlays();
+    }
+    setDrag(null, 1);
+    dots.show(swipeWorlds(), world.name);
+  },
+  lockAttempt(dir) {
+    const result = lock.attempt(dir, performance.now());
+    if (result === 'unlocked') setLocked(false);
+    else if (result === 'refused') {
+      frame.shake(dir);
+      frame.hot(1000);
+    }
+    return result;
+  },
+  fanOpen() {
+    fan.fill(telemetry ?? idle);
+    fan.open();
+  },
+  fanHover(x, y) { hovered = fan.hover(x, y); },
+  fanLeft: (x, y) => fan.leftArc(x, y),
+  fanRelease(act) {
+    const action = act ? hovered : null;
+    hovered = null;
+    fan.close();
+    if (action === 'hold') setHold(!router.state.hold);
+    if (action === 'lock') setLocked(!router.state.locked);
+    if (action === 'share') {
+      void shareLink(shareUrl(location.href, world.name, seed), navigator, () => frame.hot(500));
+    }
+  },
+};
+
+const now = () => performance.now();
+const tracker = new GestureTracker(sink.gesture, now);
+const router = new PointerRouter(sink, tracker, now);
+
+function viewport(): Viewport {
+  // The hint's margin resolves the same safe-area environment value as the fan strip.
+  const safeBottom = Number.parseFloat(getComputedStyle(hint).marginBottom) || 0;
+  return { w: innerWidth, h: innerHeight, safeBottom };
+}
+
+let vp = viewport();
+window.addEventListener('resize', () => {
+  vp = viewport();
+  router.resize(vp);
+});
+
+const pointer = (e: PointerEvent): PEvent => ({ id: e.pointerId, x: e.clientX, y: e.clientY, t: now() });
+stage.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  starter.kick();
+  router.down(pointer(e), vp);
+  try { stage.setPointerCapture(e.pointerId); } catch { /* The pointer may already be gone. */ }
+});
+stage.addEventListener('click', () => starter.kick());
+stage.addEventListener('pointermove', (e) => router.move(pointer(e), vp));
+stage.addEventListener('pointerup', (e) => router.up(pointer(e), vp, false));
+stage.addEventListener('pointercancel', (e) => router.up(pointer(e), vp, true));
+stage.addEventListener('lostpointercapture', (e) => router.up(pointer(e), vp, true));
+stage.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('blur', () => router.releaseAll());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) router.releaseAll();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
+  e.preventDefault();
+  starter.kick(); // a keydown is a user activation: start audio like a touch
+  sink.ptap();
+});
+
+let started = false;
+let lastFrame = now();
+function loop(time: number): void {
+  const dtMs = Math.min(Math.max(time - lastFrame, 0), 100);
+  lastFrame = time;
+  if (!started && starter.host) {
+    started = true;
+    hint.hidden = true;
+    reportError('');
+    wake.want(true);
+    // a swipe or ?skin= before start must reach the engine, which starts on world 0
+    if (world.id !== ENGINE_START_WORLD) switchEngineWorld(world.id);
+    if (router.state.hold) send({ kind: 'hold', on: true });
+    if (router.state.locked) send({ kind: 'lock', on: true });
+    if (!router.controls(vp).down) sink.gesture(tracker.gesture);
+  }
+  tracker.tick();
+  if (!telemetry) {
+    idle = syntheticTelemetry(idleFrame++);
+    noteSteps(idle);
+  }
+  const t = telemetry ?? idle;
+  const c = router.controls(vp);
+  skin.frame(dtMs / 1000, t, c);
+  mod.frame(c, dtMs, { ...router.state, zh: t.zh });
+  hud.frame(t, c, router.state);
+  applyGlow(document.documentElement, t);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
-startBtn.addEventListener('click', async () => {
-  startBtn.disabled = true;
-  let ctx: AudioContext | null = null;
-  try {
-    // Created inside the user gesture so iOS Safari allows it to run.
-    ctx = new AudioContext();
-    await ctx.resume();
-    const seedParam = params.get('seed');
-    const parsed = seedParam === null || seedParam === '' ? NaN : Number(seedParam);
-    const seed = Number.isInteger(parsed) ? parsed >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0];
-    const h = await AudioHost.create(ctx, `${import.meta.env.BASE_URL}engine.wasm`, seed);
-    h.onTelemetry = (t) => {
-      telemetry = t;
-      for (const s of t.steps) skin.note(s.index, s.velocity);
-    };
-    h.onError = () => { msg.textContent = 'audio processor failed (see console)'; };
-    // the engine already starts in amber with this seed (Engine::new via processorOptions)
-    h.connect(ctx.destination);
-    host = h;
-    startBtn.remove();
-  } catch (err) {
-    // Do not leak the context across retries (iOS caps live contexts).
-    try { await ctx?.close(); } catch { /* already closed */ }
-    msg.textContent = `start failed: ${err instanceof Error ? err.message : String(err)}`;
-    startBtn.disabled = false;
-  }
-});
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const scope = import.meta.env.BASE_URL;
+  navigator.serviceWorker.register(`${scope}sw.js`, { scope }).catch((error: unknown) => {
+    console.warn('Failed to register the service worker', error);
+  });
+}

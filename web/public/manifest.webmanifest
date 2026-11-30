@@ -1,0 +1,33 @@
+{
+  "name": "Subversum next",
+  "short_name": "Subversum",
+  "description": "Одна кнопка: случайный VCO/FM, wavefolder и LPG с резонансом, зажатие играет мелодию.",
+  "id": "/next/",
+  "start_url": "/next/",
+  "scope": "/next/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,11 +1,19 @@
 use engine::amber::AmberWorld;
+use engine::patch::{roll, LfoTarget};
 use engine::{Gesture, StepEvent, Telemetry, World, MAX_BLOCK};
 use versum_dsp::testkit::{count_allocs, CountingAlloc};
+use versum_dsp::Rng;
 
 #[global_allocator]
 static A: CountingAlloc = CountingAlloc;
 
 const SR: f32 = 48000.0;
+
+fn seed_with_lfo() -> u32 {
+    (0..64)
+        .find(|&seed| roll(&mut Rng::new(seed)).lfos[0].is_some())
+        .expect("at least one seed with a first LFO")
+}
 
 fn note(index: u32, note: u32, velocity: f32) -> StepEvent {
     StepEvent {
@@ -338,4 +346,82 @@ fn rest_lets_the_note_ring() {
         let rms = (y.iter().map(|s| (*s as f64).powi(2)).sum::<f64>() / y.len() as f64).sqrt();
         assert!(rms > 1e-3, "seed {seed}: rms {rms}");
     }
+}
+
+#[test]
+fn telemetry_v3_neutral_gesture_gives_unit_macros() {
+    let mut w = AmberWorld::new(SR, 7);
+    w.on_gesture(&Gesture {
+        x: 0.5,
+        y: 0.5,
+        z: 0.0,
+        pinch: 0.0,
+    });
+    render(&mut w, 4800, MAX_BLOCK);
+    let mut t = Telemetry::default();
+    w.fill_telemetry(&mut t);
+    assert_eq!(t.version, 3);
+    for value in [t.dec, t.cut, t.fm, t.fold] {
+        assert!((value - 1.0).abs() < 1e-6);
+    }
+    assert_eq!(t.zh, 0.0);
+}
+
+#[test]
+fn telemetry_v3_held_finger_raises_zh_and_lfo_in_range() {
+    let mut w = AmberWorld::new(SR, seed_with_lfo());
+    w.on_gesture(&Gesture {
+        x: 0.9,
+        y: 0.9,
+        z: 0.1,
+        pinch: 0.0,
+    });
+    render(&mut w, (SR * 3.0) as usize, MAX_BLOCK);
+    let mut t = Telemetry::default();
+    w.fill_telemetry(&mut t);
+    assert!(t.zh > 0.0 && t.zh <= 1.0);
+    assert!(t.dec.is_finite() && t.dec > 1.0);
+    assert!(t.lfo[0] != 0.0 && t.lfo[0].abs() <= 1.0 && t.lfo[1].abs() <= 1.0);
+}
+
+#[test]
+fn telemetry_v3_reset_zeroes_lfo() {
+    let seed = seed_with_lfo();
+    let mut w = AmberWorld::new(SR, seed);
+    // a held finger past the 1 s Z delay, so zh is non-zero before the reset
+    w.on_gesture(&Gesture { x: 0.5, y: 0.5, z: 0.1, pinch: 0.0 });
+    render(&mut w, (SR * 3.0) as usize, MAX_BLOCK);
+    let mut t = Telemetry::default();
+    w.fill_telemetry(&mut t);
+    assert_ne!(t.lfo[0], 0.0);
+    assert!(t.zh > 0.0);
+
+    w.reset(seed);
+    w.fill_telemetry(&mut t);
+    assert_eq!(t.lfo, [0.0; 2]);
+    assert_eq!(t.zh, 0.0);
+}
+
+/// Telemetry carries the raw LFO value (-1..1), not the value scaled by its target unit
+/// (pitch and cutoff are in cents, so a scaled value would leave the range at once).
+#[test]
+fn telemetry_v3_lfo_is_raw_not_scaled() {
+    let seed = (0..512)
+        .find(|&seed| {
+            matches!(
+                roll(&mut Rng::new(seed)).lfos[0].map(|l| l.target),
+                Some(LfoTarget::Pitch) | Some(LfoTarget::Cut)
+            )
+        })
+        .expect("a seed whose first LFO targets pitch or cutoff");
+    let mut w = AmberWorld::new(SR, seed);
+    let mut t = Telemetry::default();
+    let mut peak = 0.0f32;
+    for _ in 0..200 {
+        render(&mut w, 2400, MAX_BLOCK);
+        w.fill_telemetry(&mut t);
+        assert!(t.lfo[0].abs() <= 1.0, "lfo[0] = {}", t.lfo[0]);
+        peak = peak.max(t.lfo[0].abs());
+    }
+    assert!(peak > 0.1, "LFO never moved: peak {peak}");
 }

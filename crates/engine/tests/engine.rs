@@ -238,7 +238,7 @@ fn ptap_is_queued() {
     assert_eq!(fills.get(), 1, "fill_telemetry once per process");
     assert_eq!(e.telemetry().bpm, 77.0);
     assert_eq!(e.telemetry().pattern[15], 1.0);
-    assert_eq!(e.telemetry().version, 2);
+    assert_eq!(e.telemetry().version, 3);
 }
 
 fn collect_steps(e: &mut Engine, n: usize, block: usize) -> Vec<(u64, engine::StepEvent)> {

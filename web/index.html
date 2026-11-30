@@ -3,27 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Subversum">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>subversum next</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-  #start {
-    position: fixed; inset: 0; margin: auto; width: 9rem; height: 3.5rem;
-    font: 1.1rem/1 system-ui, sans-serif; letter-spacing: .1em; text-transform: lowercase;
-    color: #fff; background: #124; border: 1px solid #4af; border-radius: .5rem;
+  #stage {
+    position: fixed; inset: 0; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    transform: translateX(var(--sw, 0px)); opacity: var(--swo, 1);
   }
-  #tag, #msg {
-    position: fixed; font: .75rem/1.2 ui-monospace, monospace; color: #8ab; pointer-events: none;
+  #stage.spring { transition: transform .24s ease-out, opacity .24s ease-out; }
+  .debug-skin { position: absolute; inset: 0; }
+  #hint, #msg {
+    position: fixed; z-index: 6; pointer-events: none;
+    font: .75rem/1.2 ui-monospace, monospace;
   }
-  #tag { top: calc(env(safe-area-inset-top) + .5rem); right: .75rem; }
-  #msg { left: .75rem; bottom: calc(env(safe-area-inset-bottom) + .5rem); color: #f88; }
+  #hint {
+    left: 0; right: 0; bottom: 28px; text-align: center; color: #eee;
+    margin-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  #msg { left: .75rem; bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); color: #f88; }
+  @media (prefers-reduced-motion: reduce) { #stage.spring { transition: none; } }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<button id="start" type="button">start</button>
-<div id="tag"></div>
-<div id="msg"></div>
+<div id="stage"></div>
+<div class="bg" aria-hidden="true"></div>
+<div id="hint">touch</div>
+<div id="msg" role="status"></div>
 <script type="module" src="./app/main.ts"></script>
 </body>
 </html>
