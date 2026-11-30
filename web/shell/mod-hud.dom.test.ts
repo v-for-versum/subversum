@@ -19,14 +19,14 @@ it('mounts MOD labels, shows movement, fades by frame time, and hides', () => {
 
   const gate = root.querySelector<HTMLElement>('#mod [data-k="x"]');
   const down = { ...REST_CONTROLS, down: true };
-  mod.frame({ ...down, x: 0 }, 16);
+  mod.frame({ ...down, x: 0 }, 16, { hold: false, locked: false, zh: 0 });
   expect(gate?.style.opacity).toBe('0');
-  mod.frame({ ...down, x: 1 }, 100);
+  mod.frame({ ...down, x: 1 }, 100, { hold: false, locked: false, zh: 0 });
   expect(gate?.style.opacity).toBe('1');
   expect(gate?.textContent).toContain('ring ▸');
-  mod.frame(REST_CONTROLS, 2400);
+  mod.frame(REST_CONTROLS, 2400, { hold: false, locked: false, zh: 0 });
   expect(gate?.style.opacity).toBe('0.5');
-  mod.frame(REST_CONTROLS, 1600);
+  mod.frame(REST_CONTROLS, 1600, { hold: false, locked: false, zh: 0 });
   expect(gate?.style.opacity).toBe('0');
 
   mod.hide();
@@ -42,13 +42,13 @@ it('shows the P-tap event and reports the Z countdown, opening, and return durin
   const z = root.querySelector<HTMLElement>('#mod [data-k="z"]');
   const down = { ...REST_CONTROLS, down: true };
   mod.pTap();
-  mod.frame(down, 0);
+  mod.frame(down, 0, { hold: false, locked: false, zh: 0 });
   expect(p?.textContent).toContain('tap · accent');
   expect(Number(p?.style.opacity)).toBeGreaterThan(0);
   expect(z?.querySelector('s')?.classList.contains('cd')).toBe(true);
   expect(z?.textContent).toContain('in 1.0s');
 
-  mod.frame({ ...down, z: 6.5 }, 900);
+  mod.frame({ ...down, z: 6.5 }, 900, { hold: false, locked: false, zh: 0.5 }); // engine zh after 6.5 s
   expect(p?.textContent).toContain('·');
   expect(p?.textContent).not.toContain('tap');
   expect(z?.textContent).toContain('longer 50%');

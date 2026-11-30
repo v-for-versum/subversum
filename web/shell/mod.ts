@@ -51,12 +51,6 @@ function makeRow(doc: Document, key: Key): ModRow {
 
 const clampAxis = (v: number) => Math.max(-1, Math.min(1, v));
 
-function zFromHoldTime(seconds: number): number {
-  // Same one-second delay and smoothstep ramp as the engine's ZHold.
-  const u = Math.max(0, Math.min(1, (seconds - 1) / 11));
-  return u * u * (3 - 2 * u);
-}
-
 export class ModOverlay {
   private view: ReturnType<ModOverlay['mount']> | null = null;
   private world: WorldDesc | null = null;
@@ -123,7 +117,8 @@ export class ModOverlay {
     this.activate(this.view, this.view.rows.p, true);
   }
 
-  frame(c: Controls, dtMs: number, state?: ShellState & { zh?: number }): void {
+  /** `zh` is the engine's Z-hold (`Telemetry.zh`); the overlay never recomputes it. */
+  frame(c: Controls, dtMs: number, state: ShellState & { zh: number }): void {
     const view = this.view;
     if (!view || !this.world) return;
     this.now += dtMs;
@@ -147,12 +142,12 @@ export class ModOverlay {
       }
     }
 
-    const hold = state?.hold ?? false;
-    const locked = state?.locked ?? false;
+    const hold = state.hold;
+    const locked = state.locked;
     if (hold !== this.hold) this.event(view, 'hold', hold ? 'on' : 'off');
     if (locked !== this.locked) this.event(view, 'lock', locked ? 'on' : 'off');
 
-    this.updateZ(view, m.z[1], c, hold, state?.zh);
+    this.updateZ(view, m.z[1], c, hold, state.zh);
     this.down = c.down;
     this.pinching = pinching;
     this.hold = hold;
@@ -203,10 +198,10 @@ export class ModOverlay {
   }
 
   private updateZ(
-    view: ReturnType<ModOverlay['mount']>, label: string, c: Controls, hold: boolean, zh?: number,
+    view: ReturnType<ModOverlay['mount']>, label: string, c: Controls, hold: boolean, zh: number,
   ): void {
     const row = view.rows.z;
-    const value = zh ?? (c.down ? zFromHoldTime(c.z) : 0);
+    const value = zh;
     const waiting = c.down && c.z < 1;
     const releasing = !c.down && hold && value > 0.003;
     if (c.down && !this.down) {
