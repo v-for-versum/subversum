@@ -209,6 +209,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
   e.preventDefault();
+  starter.kick(); // a keydown is a user activation: start audio like a touch
   sink.ptap();
 });
 
@@ -222,6 +223,8 @@ function loop(time: number): void {
     hint.hidden = true;
     reportError('');
     wake.want(true);
+    // a swipe or ?skin= before start must reach the engine (same world = no-op there)
+    send({ kind: 'world', id: world.id });
     if (router.state.hold) send({ kind: 'hold', on: true });
     if (router.state.locked) send({ kind: 'lock', on: true });
     if (!router.controls(vp).down) sink.gesture(tracker.gesture);
