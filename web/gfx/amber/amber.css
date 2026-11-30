@@ -1,0 +1,20 @@
+/* amber: night drive towards a sunset, neon grid road */
+.nd-s0 { stop-color: hsl(var(--hue, 28) 45% 3%); } .nd-s1 { stop-color: hsl(calc(var(--hue, 28) - 12) 80% 13%); } .nd-s2 { stop-color: hsl(calc(var(--hue, 28) - 4) 100% 34%); }
+.nd-u0 { stop-color: hsl(calc(var(--hue, 28) + 24) 100% 68%); } .nd-u1 { stop-color: hsl(calc(var(--hue, 28) - 22) 100% 52%); }
+.nd-g0 { stop-color: hsl(var(--hue, 28) 70% 7%); } .nd-g1 { stop-color: hsl(var(--hue, 28) 50% 2%); }
+.nd-city { fill: hsl(var(--hue, 28) 45% 3%); }
+.nd-win { fill: hsl(var(--hue, 28) 100% 72%); }
+.nd-glow { fill: none; stroke: hsl(var(--hue, 28) 100% 55%); stroke-width: 4.5; stroke-opacity: .2; stroke-linecap: round; }
+.nd-core { fill: none; stroke: hsl(var(--hue, 28) 100% 72%); stroke-width: 1.2; stroke-linecap: round; }
+.nd-v { stroke-width: 1.2; }
+.nd-p { fill: none; stroke: hsl(calc(var(--hue, 28) + 30) 100% 82%); stroke-linecap: round; }
+.nd-vs0 { stop-color: hsl(var(--hue, 28) 100% 60%); stop-opacity: 0; } .nd-vs1 { stop-color: hsl(var(--hue, 28) 100% 66%); stop-opacity: .75; }
+
+.amber-scene {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
